@@ -55,7 +55,7 @@ DATABASES = {
 ```
 * export which settings you want to use as `DJANGO_SETTINGS_MODULE` (e.g. `ietf_guides.settings.dev`) or supply settings on the command line as necessary
 * `./manage.py migrate`
-* `./manage.py test --settings=ietf_guides.settings.test`
+* `./manage.py test --settings=ietf_guides.settings.test_pg` (PostgreSQL, as production and CI use; set `DB_*` to point at your database. `settings.sqlite_test` uses SQLite for a quick run.)
 * `./manage.py createsuperuser`
 
 ### Running a prebuilt image under docker

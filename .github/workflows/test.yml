@@ -1,0 +1,57 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  django-tests:
+    runs-on: ubuntu-latest
+
+    # Read by ietf_guides/settings/test_pg.py
+    env:
+      DJANGO_SETTINGS_MODULE: ietf_guides.settings.test_pg
+      DB_HOST: localhost
+      DB_PORT: "5432"
+      DB_NAME: guides
+      DB_USER: guides
+      DB_PASS: abcd1234
+
+    services:
+      postgres:
+        # Keep in step with production and docker-compose.yml
+        image: postgres:17
+        env:
+          POSTGRES_USER: guides
+          POSTGRES_PASSWORD: abcd1234
+          POSTGRES_DB: guides
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # Keep in step with the Dockerfile's base image
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Check for missing migrations
+        run: python manage.py makemigrations --check --dry-run --no-input
+
+      - name: Run Django tests
+        run: python manage.py test
