@@ -1,4 +1,4 @@
-FROM python:3.12-trixie
+FROM python:3.13-trixie
 LABEL maintainer="IETF Tools <tools-discuss@ietf.org>"
 
 # Update system packages
