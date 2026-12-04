@@ -3,7 +3,7 @@ name: Build Docker Image
 on:
   push:
     tags:
-      - 'v*'
+      - '[0-9]+.[0-9]+.[0-9]+'
 
   workflow_dispatch:
     inputs:
@@ -35,9 +35,9 @@ jobs:
     - name: Set Next Version Env Var
       if: ${{ github.event.inputs.publish }}
       env:
-        NEXT_VERSION: ${{ steps.semver.outputs.next }}
+        NEXT_VERSION: ${{ steps.semver.outputs.nextStrict }}
       run: |
-        echo "NEXT_VERSION=$next" >> $GITHUB_ENV
+        echo "NEXT_VERSION=$nextStrict" >> $GITHUB_ENV
         
     - name: Create Draft Release
       uses: ncipollo/release-action@v1.13.0
@@ -56,11 +56,11 @@ jobs:
         if [[ $NEXT_VERSION ]]; then
           echo "Using AUTO SEMVER mode: $NEXT_VERSION"
           echo "PKG_VERSION=$NEXT_VERSION" >> $GITHUB_ENV
-          echo "PKG_VERSION_STRICT=${NEXT_VERSION#?}" >> $GITHUB_ENV
+          echo "PKG_VERSION_STRICT=$NEXT_VERSION" >> $GITHUB_ENV
         else
           echo "Using TAG mode: $GITHUB_REF_NAME"
           echo "PKG_VERSION=$GITHUB_REF_NAME" >> $GITHUB_ENV
-          echo "PKG_VERSION_STRICT=${GITHUB_REF_NAME#?}" >> $GITHUB_ENV
+          echo "PKG_VERSION_STRICT=${GITHUB_REF_NAME#v}" >> $GITHUB_ENV
         fi
         
     - name: Docker Login
