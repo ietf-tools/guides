@@ -1,17 +1,36 @@
-# Devcontainer overrides: runs collectstatic + nginx (for static file serving),
-# then keeps the container alive. The developer starts the Django dev server manually.
-# nginx listens on 8080 and proxies dynamic requests to localhost:8000 (manage.py
-# runserver default). The cat relays nginx's access log FIFO to stdout.
+# Devcontainer overrides: builds the Dockerfile's dev stage instead of prod,
+# creates ietf_guides/settings/local.py if the working copy lacks one, waits for
+# the database, applies migrations, then keeps the container alive. The developer
+# starts the Django dev server manually (./manage.py runserver 8080, the same
+# port the production image serves on); with DEBUG on it
+# serves static files itself, so no nginx or collectstatic is involved.
 services:
   app:
-    entrypoint: ["/bin/bash", "-c",
-      "export DJANGO_SETTINGS_MODULE=${DJANGO_SETTINGS_MODULE:-ietf_guides.settings.prod} &&
-       /code/manage.py collectstatic --noinput &&
-       /code/manage.py migrate --noinput &&
-       cp /code/nginx/devcontainer /etc/nginx/sites-enabled/default &&
-       cp /code/nginx/00logging.conf /etc/nginx/conf.d/00logging.conf &&
-       { cat <>/run/guides/access.log & } &&
-       nginx &&
-       sleep infinity"]
+    build:
+      target: dev
+    environment:
+      DJANGO_SETTINGS_MODULE: ietf_guides.settings.dev
+    # No restart loop: the entrypoint waits for Postgres itself, and a crash
+    # should stay visible instead of VS Code attaching to a restarting container.
+    restart: "no"
+    # The dev stage has no nginx, so drop the production 8002:8080 publish; the
+    # devcontainer forwards 8080 itself. (mailpit keeps its 8026:8025 publish from
+    # docker-compose.yml, leaving host port 8025 free for other apps' Mailpit.)
+    ports: !reset []
+    entrypoint:
+      - /bin/bash
+      - -c
+      - |
+        set -e
+        ensure-local-settings
+        mkdir -p /code/tmp/claude-memory
+        # depends_on only waits for the pgdb container to start, not for Postgres
+        # to accept connections (first start creates the database).
+        until pg_isready -q -h "$${DB_HOST}" -p "$${DB_PORT}" -U "$${DB_USER}"; do
+          echo "waiting for postgres..."; sleep 1
+        done
+        # A failed migration shouldn't take the container down; fix it and rerun.
+        /code/manage.py migrate --noinput || echo "migrate failed; fix and run ./manage.py migrate"
+        exec sleep infinity
     volumes:
       - .:/code

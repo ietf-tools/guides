@@ -13,7 +13,7 @@
 	"remoteUser": "guides",
 	"updateRemoteUserUID": false,
 
-	// The production entrypoint is replaced in docker-compose.devcontainer.yml,
+	// The dev stage's entrypoint is replaced in docker-compose.devcontainer.yml,
 	// so we manage the process ourselves — don't let devcontainer override the command.
 	"overrideCommand": false,
 
@@ -21,25 +21,22 @@
 	// Note: containers are stopped but not removed; use docker compose down manually if needed.
 	"shutdownAction": "stopCompose",
 
-	// Port 8080: nginx (serves static files, proxies dynamic requests to manage.py runserver on 8000).
-	// Port 8026: Mailpit UI (mapped from the mailpit service by docker-compose.yml).
-	"forwardPorts": [8080, 5432, 8026],
+	// Port 8080: manage.py runserver 8080 (started manually; serves static files with DEBUG on).
+	// 8080 is where the production image (nginx) listens too, so the port is the same everywhere.
+	// pgdb:5432 belongs to another compose service, so it is named as service:port; a
+	// bare port would forward the app container's own localhost.
+	// The Mailpit UI is NOT forwarded: docker-compose.yml publishes it on host port
+	// 8026 (http://localhost:8026). Host port 8025 is left free for other apps that
+	// run their own Mailpit alongside this devcontainer.
+	"forwardPorts": [8080, "pgdb:5432"],
 	"portsAttributes": {
 		"8080": {
-			"label": "App (nginx)",
+			"label": "App (runserver)",
 			"onAutoForward": "notify"
 		},
-		"5432": {
+		"pgdb:5432": {
 			"label": "PostgreSQL",
 			"onAutoForward": "silent"
-		},
-		"8026": {
-			"label": "Mailpit UI",
-			"onAutoForward": "notify"
-		},
-		"8000": {
-			"label": "runserver (use port 8080/nginx instead)",
-			"onAutoForward": "ignore"
 		}
 	},
 

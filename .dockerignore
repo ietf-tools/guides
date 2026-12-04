@@ -1,0 +1,13 @@
+# Keep local state, secrets and data out of the build context (and so out of
+# any image built from a working copy).
+.git
+tmp/
+static/
+logs/
+*.dump
+env
+env3
+__pycache__
+*.pyc
+ietf_guides/settings/local.py
+ietf_guides/settings/secrets.py
