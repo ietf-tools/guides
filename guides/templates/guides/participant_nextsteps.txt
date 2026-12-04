@@ -4,11 +4,11 @@ Please follow the link below to enter the information we need to
 connect you with an appropriate guide.
 
 Keep this email (or this link) handy - you can use the link to
-return and edit your information at any time.
+return and edit your information for the next {{ max_age_days }} days.
 
-If you lose the link, you can get it again by entering the same
-email address in the "Request a Guide" form at the IETF Guide
-website.
+After that, or if you lose the link, you can get a new one by
+entering the same email address in the "Request a Guide" form at the
+IETF Guide website.
 
 Your link:
 <{{ url }}>

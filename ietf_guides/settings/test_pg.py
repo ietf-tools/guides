@@ -8,7 +8,6 @@ import os
 from .base import *  # noqa
 
 SECRET_KEY = os.environ.get("SECRET_KEY", "django-insecure-test-only")
-HASHSALT = os.environ.get("HASHSALT", "test")
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "lead@guides.example.org")
 
 EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"

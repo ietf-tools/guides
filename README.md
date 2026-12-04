@@ -28,8 +28,7 @@
   ```
 * set up a database and a user that has all privileges with it.
 * create ietf_guides/settings/local.py and add values for
-  - `SECRET_KEY`   (this is the usual django SECRET_KEY)
-  - `HASHSALT`     (some short string - see [guides/utils.py](guides/utils.py) for how this is used)
+  - `SECRET_KEY`   (this is the usual django SECRET_KEY; it also signs the edit links that are emailed to guides and participants - see [guides/utils.py](guides/utils.py))
   - `DEFAULT_FROM_EMAIL`
   - `DATABASES`    (a dict matching the database you set up above)
 
