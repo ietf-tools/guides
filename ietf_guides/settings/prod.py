@@ -16,7 +16,13 @@ assert not SECRET_KEY.startswith(
     "django-insecure"
 )  # be sure we didn't get the dev secret
 
-HASHSALT = os.environ["HASHSALT"].strip()
+# GUIDES_EDIT_LINK_MAX_AGE_DAYS is how long an emailed edit link stays valid, in
+# whole days. Optional: the default (3 weeks) comes from base.py.
+_edit_link_max_age_days = os.environ.get("GUIDES_EDIT_LINK_MAX_AGE_DAYS", None)
+if _edit_link_max_age_days is not None:
+    EDIT_LINK_MAX_AGE_DAYS = int(_edit_link_max_age_days)
+    if EDIT_LINK_MAX_AGE_DAYS <= 0:
+        raise RuntimeError("GUIDES_EDIT_LINK_MAX_AGE_DAYS must be a positive integer")
 
 EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
 EMAIL_HOST = os.environ["EMAIL_HOST"]

@@ -89,3 +89,7 @@ LOGIN_REDIRECT_URL = '/'
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
 DEFAULT_AUTO_FIELD = 'django.db.models.AutoField'
+
+# How long an emailed edit link (guides.views.edit_info) stays valid, in days.
+# Production may override this from the environment; see prod.py.
+EDIT_LINK_MAX_AGE_DAYS = 21

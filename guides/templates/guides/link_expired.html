@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% load bootstrap3 %}
+{% block title %}This link has expired{% endblock %}
+{% block content %}
+<h2>This link has expired</h2>
+<p>Links to edit your information work for {{ max_age_days }} days after they are sent.</p>
+<p>To get a new one, enter the same email address again:</p>
+<ul>
+  <li><a href="{% url 'guides.views.become_guide' %}">Become a Guide</a>, if you volunteered as a guide</li>
+  <li><a href="{% url 'guides.views.request_guide' %}">Request a Guide</a>, if you asked for a guide</li>
+</ul>
+{% endblock %}

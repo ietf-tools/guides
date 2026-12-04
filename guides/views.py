@@ -8,7 +8,7 @@ from django.template.loader import render_to_string
 from django.contrib.auth.decorators import login_required
 
 from .models import Guide, Participant, Match, YNM_YES
-from .utils import encode_email, decode_hash
+from .utils import encode_email, decode_hash, EditLinkExpired
 from .forms import EmailForm, GuideForm, ParticipantForm, MatchForm, MatchEmailForm
 
 
@@ -37,7 +37,7 @@ def become_guide(request):
             email = form.cleaned_data['email']
             hash = encode_email(email,'guide')
             url = request.build_absolute_uri(reverse('guides.views.edit_info',kwargs=dict(hash=hash)))
-            message = render_to_string('guides/guide_nextsteps.txt', dict(url=url))
+            message = render_to_string('guides/guide_nextsteps.txt', dict(url=url, max_age_days=settings.EDIT_LINK_MAX_AGE_DAYS))
             send_mail(subject='Guide volunteer next steps', message=message, from_email=settings.DEFAULT_FROM_EMAIL, recipient_list=[email,])
             return render(request, 'guides/thanks_becoming.html',dict(email=email))
     else:
@@ -53,7 +53,7 @@ def request_guide(request):
             email = form.cleaned_data['email']
             hash = encode_email(email,'participant')
             url = request.build_absolute_uri(reverse('guides.views.edit_info',kwargs=dict(hash=hash)))
-            message = render_to_string('guides/participant_nextsteps.txt', dict(url=url))
+            message = render_to_string('guides/participant_nextsteps.txt', dict(url=url, max_age_days=settings.EDIT_LINK_MAX_AGE_DAYS))
             send_mail(subject='IETF Guide Program next steps', message=message, from_email=settings.DEFAULT_FROM_EMAIL, recipient_list=[email,])
             return render(request, 'guides/thanks_becoming.html',dict(email=email))
     else:
@@ -63,7 +63,12 @@ def request_guide(request):
 
 
 def edit_info(request, hash):
-    decode = decode_hash(hash)
+    try:
+        decode = decode_hash(hash)
+    except EditLinkExpired:
+        # A link this site really did issue, but too long ago. Say so, and point
+        # at the forms that mail a fresh one, rather than a bare 404.
+        return render(request, 'guides/link_expired.html', dict(max_age_days=settings.EDIT_LINK_MAX_AGE_DAYS), status=410)
     if not decode:
         raise Http404 
     (request_type, email) = decode
@@ -74,7 +79,9 @@ def edit_info(request, hash):
 
     # handle submissions
     if request.method == 'POST':
-        form = formclass(request.POST)
+        # Bind to the existing record, if any, so that fields the form does not
+        # carry (admin_notes) keep their values instead of being reset.
+        form = formclass(request.POST, instance=instance)
         if form.is_valid():
             obj = form.save(commit=False)
             obj.email = email

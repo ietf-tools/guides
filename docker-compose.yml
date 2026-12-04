@@ -35,7 +35,6 @@ services:
       DEFAULT_FROM_EMAIL: "lead@guides.example.org"
       EMAIL_HOST: "mailpit"
       EMAIL_PORT: "1025"
-      HASHSALT: "wxyz0"
       SECRET_KEY: "abcdef1234567890abcdef1234567890abcdef1234567890"
     restart: unless-stopped
 
