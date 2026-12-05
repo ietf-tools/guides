@@ -9,6 +9,7 @@ from django.contrib.auth.decorators import login_required
 
 from .models import Guide, Participant, Match, YNM_YES
 from .utils import encode_email, decode_hash, EditLinkExpired
+from . import ratelimit
 from .forms import EmailForm, GuideForm, ParticipantForm, MatchForm, MatchEmailForm
 
 
@@ -35,10 +36,15 @@ def become_guide(request):
         form = EmailForm(request.POST)
         if form.is_valid():
             email = form.cleaned_data['email']
-            hash = encode_email(email,'guide')
-            url = request.build_absolute_uri(reverse('guides.views.edit_info',kwargs=dict(hash=hash)))
-            message = render_to_string('guides/guide_nextsteps.txt', dict(url=url, max_age_days=settings.EDIT_LINK_MAX_AGE_DAYS))
-            send_mail(subject='Guide volunteer next steps', message=message, from_email=settings.DEFAULT_FROM_EMAIL, recipient_list=[email,])
+            verdict = ratelimit.check(request, email)
+            if verdict == ratelimit.REFUSE:
+                return render(request, 'guides/too_many_requests.html', status=429)
+            if verdict == ratelimit.SEND:
+                hash = encode_email(email,'guide')
+                url = request.build_absolute_uri(reverse('guides.views.edit_info',kwargs=dict(hash=hash)))
+                message = render_to_string('guides/guide_nextsteps.txt', dict(url=url, max_age_days=settings.EDIT_LINK_MAX_AGE_DAYS))
+                send_mail(subject='Guide volunteer next steps', message=message, from_email=settings.DEFAULT_FROM_EMAIL, recipient_list=[email,])
+            # Also the answer when ratelimit says SUPPRESS: see guides/ratelimit.py
             return render(request, 'guides/thanks_becoming.html',dict(email=email))
     else:
         form = EmailForm()
@@ -51,10 +57,15 @@ def request_guide(request):
         form = EmailForm(request.POST)
         if form.is_valid():
             email = form.cleaned_data['email']
-            hash = encode_email(email,'participant')
-            url = request.build_absolute_uri(reverse('guides.views.edit_info',kwargs=dict(hash=hash)))
-            message = render_to_string('guides/participant_nextsteps.txt', dict(url=url, max_age_days=settings.EDIT_LINK_MAX_AGE_DAYS))
-            send_mail(subject='IETF Guide Program next steps', message=message, from_email=settings.DEFAULT_FROM_EMAIL, recipient_list=[email,])
+            verdict = ratelimit.check(request, email)
+            if verdict == ratelimit.REFUSE:
+                return render(request, 'guides/too_many_requests.html', status=429)
+            if verdict == ratelimit.SEND:
+                hash = encode_email(email,'participant')
+                url = request.build_absolute_uri(reverse('guides.views.edit_info',kwargs=dict(hash=hash)))
+                message = render_to_string('guides/participant_nextsteps.txt', dict(url=url, max_age_days=settings.EDIT_LINK_MAX_AGE_DAYS))
+                send_mail(subject='IETF Guide Program next steps', message=message, from_email=settings.DEFAULT_FROM_EMAIL, recipient_list=[email,])
+            # Also the answer when ratelimit says SUPPRESS: see guides/ratelimit.py
             return render(request, 'guides/thanks_becoming.html',dict(email=email))
     else:
         form = EmailForm()

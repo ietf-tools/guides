@@ -93,3 +93,17 @@ DEFAULT_AUTO_FIELD = 'django.db.models.AutoField'
 # How long an emailed edit link (guides.views.edit_info) stays valid, in days.
 # Production may override this from the environment; see prod.py.
 EDIT_LINK_MAX_AGE_DAYS = 21
+
+# Limits on the emailed edit links (guides/ratelimit.py). Production may override
+# each of these from the environment; see prod.py.
+#
+# Mails sent to one address in an hour. Further requests for that address get
+# the normal "check your email" page but no mail.
+LINK_REQUESTS_PER_RECIPIENT_PER_HOUR = 3
+# Requests accepted from one client network in an hour. Further ones get a 429.
+LINK_REQUESTS_PER_CLIENT_PER_HOUR = 20
+# Mails sent in a day to everyone together. Further requests get a 429, and the
+# refusal is logged at ERROR. The busiest day for one of the two forms in the
+# 90 days to December 2026 was under 10 requests, so this is several times
+# normal use.
+LINK_REQUESTS_PER_DAY = 50

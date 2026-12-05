@@ -185,3 +185,18 @@ class Match(models.Model):
 
     def __str__(self):
         return "%s is guiding %s (made by %s on %s)" % (self.guide, self.participant, self.by.email, self.date)
+
+
+class LinkRequest(models.Model):
+    """One request for an emailed edit link that got past the rate limits.
+
+    This is the working data of guides/ratelimit.py and nothing else. It holds
+    no addresses: both keys are keyed hashes, and rows are deleted once they are
+    older than the longest rate-limit window.
+    """
+    time = models.DateTimeField(db_index=True)
+    recipient_key = models.CharField(max_length=64, db_index=True)
+    client_key = models.CharField(max_length=64, db_index=True)
+    # False when the request was answered normally but no mail was sent,
+    # because the recipient had already been sent enough.
+    sent = models.BooleanField()

@@ -24,6 +24,22 @@ if _edit_link_max_age_days is not None:
     if EDIT_LINK_MAX_AGE_DAYS <= 0:
         raise RuntimeError("GUIDES_EDIT_LINK_MAX_AGE_DAYS must be a positive integer")
 
+# Limits on requests for emailed edit links (guides/ratelimit.py). Each is an
+# optional positive integer; the defaults come from base.py.
+#   GUIDES_LINK_REQUESTS_PER_RECIPIENT_PER_HOUR
+#   GUIDES_LINK_REQUESTS_PER_CLIENT_PER_HOUR
+#   GUIDES_LINK_REQUESTS_PER_DAY
+for _name in (
+    "LINK_REQUESTS_PER_RECIPIENT_PER_HOUR",
+    "LINK_REQUESTS_PER_CLIENT_PER_HOUR",
+    "LINK_REQUESTS_PER_DAY",
+):
+    _value = os.environ.get(f"GUIDES_{_name}", None)
+    if _value is not None:
+        if int(_value) <= 0:
+            raise RuntimeError(f"GUIDES_{_name} must be a positive integer")
+        globals()[_name] = int(_value)
+
 EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
 EMAIL_HOST = os.environ["EMAIL_HOST"]
 EMAIL_PORT = int(os.environ["EMAIL_PORT"])
@@ -71,6 +87,10 @@ LOGGING = {
         "guides": {
             "handlers": ["console"],
             "level": "INFO",
+            # gunicorn.conf.py puts a handler on the root logger as well, so
+            # letting these propagate would write every line twice. Alerts
+            # count these lines.
+            "propagate": False,
         },
     },
     "handlers": {
