@@ -107,3 +107,7 @@ LINK_REQUESTS_PER_CLIENT_PER_HOUR = 20
 # 90 days to December 2026 was under 10 requests, so this is several times
 # normal use.
 LINK_REQUESTS_PER_DAY = 50
+# Whether every link request should carry Cloudflare's CF-Connecting-IP header.
+# Where it should, one that does not is logged at ERROR. Production turns this
+# on; see prod.py.
+LINK_REQUESTS_EXPECT_CF_CONNECTING_IP = False

@@ -38,7 +38,7 @@ def become_guide(request):
             email = form.cleaned_data['email']
             verdict = ratelimit.check(request, email)
             if verdict == ratelimit.REFUSE:
-                return render(request, 'guides/too_many_requests.html', status=429)
+                return render(request, 'guides/too_many_requests.html', dict(max_age_days=settings.EDIT_LINK_MAX_AGE_DAYS), status=429)
             if verdict == ratelimit.SEND:
                 hash = encode_email(email,'guide')
                 url = request.build_absolute_uri(reverse('guides.views.edit_info',kwargs=dict(hash=hash)))
@@ -59,7 +59,7 @@ def request_guide(request):
             email = form.cleaned_data['email']
             verdict = ratelimit.check(request, email)
             if verdict == ratelimit.REFUSE:
-                return render(request, 'guides/too_many_requests.html', status=429)
+                return render(request, 'guides/too_many_requests.html', dict(max_age_days=settings.EDIT_LINK_MAX_AGE_DAYS), status=429)
             if verdict == ratelimit.SEND:
                 hash = encode_email(email,'participant')
                 url = request.build_absolute_uri(reverse('guides.views.edit_info',kwargs=dict(hash=hash)))

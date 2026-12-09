@@ -399,6 +399,13 @@ class LinkRequestLimitTests(TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertEqual(len(mail.outbox), 4)
 
+    @override_settings(LINK_REQUESTS_PER_CLIENT_PER_HOUR=1, EDIT_LINK_MAX_AGE_DAYS=9)
+    def test_refusal_page_says_how_long_links_last(self):
+        self._post('one@example.com')
+        for url in (self.become, self.request):
+            r = self._post('two@example.com', url=url)
+            self.assertContains(r, 'Links work for 9 days after they are sent', status_code=429)
+
     @override_settings(LINK_REQUESTS_PER_CLIENT_PER_HOUR=2)
     def test_client_limit_groups_ipv6_by_64(self):
         self._post('one@example.com', client='2001:db8:1:2::1')
@@ -495,15 +502,52 @@ class LinkRequestLimitTests(TestCase):
         self.assertEqual(client(HTTP_CF_CONNECTING_IP='203.0.113.5', HTTP_X_FORWARDED_FOR='10.0.0.1, 10.0.0.2', REMOTE_ADDR='127.0.0.1'), '203.0.113.5')
         self.assertEqual(client(HTTP_CF_CONNECTING_IP='2001:db8:1:2:3:4:5:6'), '2001:db8:1:2::/64')
         self.assertEqual(client(HTTP_CF_CONNECTING_IP='::ffff:203.0.113.5'), '203.0.113.5')
-        # Without it, the peer nginx saw: the last X-Forwarded-For entry, which
-        # the client cannot set
-        self.assertEqual(client(HTTP_X_FORWARDED_FOR='198.51.100.1, 10.0.0.2', REMOTE_ADDR=''), '10.0.0.2')
-        self.assertEqual(client(HTTP_CF_CONNECTING_IP='not an address', HTTP_X_FORWARDED_FOR='10.0.0.2'), '10.0.0.2')
-        # Without nginx either
+        # Without it, or with one that is not an address, the peer: a real
+        # client under runserver
         self.assertEqual(client(REMOTE_ADDR='127.0.0.1'), '127.0.0.1')
-        # With nothing usable, everyone shares one count
+        self.assertEqual(client(HTTP_CF_CONNECTING_IP='not an address', REMOTE_ADDR='127.0.0.1'), '127.0.0.1')
+        self.assertEqual(client(REMOTE_ADDR='2001:db8:1:2:3:4:5:6'), '2001:db8:1:2::/64')
+        # Behind nginx there is no peer address, and X-Forwarded-For is not
+        # used: its last entry would be the same for every client anyway. So
+        # everyone shares one count.
+        self.assertEqual(client(HTTP_X_FORWARDED_FOR='198.51.100.1, 10.0.0.2', REMOTE_ADDR=''), 'unknown')
+        self.assertEqual(client(HTTP_CF_CONNECTING_IP='', REMOTE_ADDR=''), 'unknown')
         self.assertEqual(client(), 'unknown')
-        self.assertEqual(client(HTTP_CF_CONNECTING_IP='', HTTP_X_FORWARDED_FOR='junk', REMOTE_ADDR=''), 'unknown')
+
+    @override_settings(LINK_REQUESTS_PER_CLIENT_PER_HOUR=2)
+    def test_without_cf_connecting_ip_all_clients_share_one_count(self):
+        # As it is behind nginx: no peer address, a different X-Forwarded-For
+        # on each request
+        behind_nginx = dict(client=None, REMOTE_ADDR='')
+        self._post('one@example.com', HTTP_X_FORWARDED_FOR='198.51.100.1, 10.0.0.2', **behind_nginx)
+        self._post('two@example.com', HTTP_X_FORWARDED_FOR='198.51.100.2, 10.0.0.3', **behind_nginx)
+        self.assertEqual(len(mail.outbox), 2)
+        r = self._post('three@example.com', HTTP_X_FORWARDED_FOR='198.51.100.3, 10.0.0.4', **behind_nginx)
+        self.assertEqual(r.status_code, 429)
+        # a request that does have the header is counted on its own
+        r = self._post('three@example.com')
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(len(mail.outbox), 3)
+
+    def test_missing_cf_connecting_ip_is_an_error_where_it_is_expected(self):
+        message = 'Link request arrived without a usable CF-Connecting-IP header'
+        # Where the header is not expected (the default), nothing is logged
+        with self.assertNoLogs('guides.ratelimit', level='WARNING'):
+            self._post('one@example.com', client=None)
+        with self.settings(LINK_REQUESTS_EXPECT_CF_CONNECTING_IP=True):
+            # Where it is expected, a request that has it is not logged either
+            with self.assertNoLogs('guides.ratelimit', level='WARNING'):
+                self._post('two@example.com')
+            # One without it, or with one that is not an address, is logged
+            # once: at ERROR, which raises the alert, with a message that does
+            # not vary
+            for client in (None, 'not an address'):
+                with self.assertLogs('guides.ratelimit', level='WARNING') as logs:
+                    r = self._post('three@example.com', client=client)
+                self.assertEqual([(rec.levelname, rec.getMessage()) for rec in logs.records], [('ERROR', message)])
+                # and the request is still served
+                self.assertEqual(r.status_code, 200)
+        self.assertEqual(len(mail.outbox), 4)
 
 
 class ProdSettingsTests(SimpleTestCase):
@@ -565,6 +609,11 @@ class ProdSettingsTests(SimpleTestCase):
                     self._load_prod(**{'GUIDES_' + name: bad})
             with self.assertRaises(ValueError):
                 self._load_prod(**{'GUIDES_' + name: 'a few'})
+
+    def test_cf_connecting_ip_is_expected_only_in_production(self):
+        self.assertIs(self._load_prod().LINK_REQUESTS_EXPECT_CF_CONNECTING_IP, True)
+        base = importlib.import_module('ietf_guides.settings.base')
+        self.assertIs(base.LINK_REQUESTS_EXPECT_CF_CONNECTING_IP, False)
 
     def test_guides_log_lines_are_written_once(self):
         # gunicorn.conf.py gives the root logger a handler too. Alerts count

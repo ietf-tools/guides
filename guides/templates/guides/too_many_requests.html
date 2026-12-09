@@ -4,5 +4,5 @@
 {% block content %}
 <h2>Too many requests</h2>
 <p>We have had more requests for links than we can send right now, so we did not send this one. Please try again later.</p>
-<p>If you asked for a link earlier, check your inbox: a link that was already sent still works.</p>
+<p>If you asked for a link earlier, check your inbox. Links work for {{ max_age_days }} days after they are sent.</p>
 {% endblock %}

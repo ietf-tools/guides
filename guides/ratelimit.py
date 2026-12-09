@@ -49,36 +49,44 @@ def _recipient(email):
     return local.split('+', 1)[0] + '@' + domain
 
 
+def _network(value):
+    """value as the network to count for: an IPv4 address, an IPv6 /64, or None."""
+    try:
+        address = ipaddress.ip_address(value.strip())
+    except ValueError:
+        return None
+    if address.version == 6 and address.ipv4_mapped is not None:
+        address = address.ipv4_mapped
+    if address.version == 6:
+        # One customer normally holds a whole /64.
+        return str(ipaddress.ip_network((address, 64), strict=False))
+    return str(address)
+
+
 def _client(request):
     """The network the request came from.
 
-    Cloudflare supplies the real client address in CF-Connecting-IP. If that
-    header is absent the request did not come through Cloudflare, and the
-    nearest peer is used instead: the last entry nginx put in X-Forwarded-For,
-    or REMOTE_ADDR when there is no nginx. In that case many clients may share
-    one count, which errs on the side of limiting.
+    Cloudflare supplies the client's address in CF-Connecting-IP. Production is
+    only reached through Cloudflare, so a request there without a usable one
+    means something is wrong. settings.LINK_REQUESTS_EXPECT_CF_CONNECTING_IP
+    says whether that is so, and if it is the request is logged at ERROR.
 
-    If the origin can be reached without going through Cloudflare, a client can
-    set CF-Connecting-IP itself and so avoid this one limit. The other two do
-    not depend on anything the client sends.
+    Without the header the peer address is used. That is a real client only
+    under runserver. Behind the site's own nginx there is no peer address at
+    all, because gunicorn listens on a unix socket, so all clients share one
+    count and the per-client limit becomes a limit on the whole site.
+
+    If the application can be reached without going through Cloudflare, a
+    client can set CF-Connecting-IP itself and so avoid this one limit. The
+    other two do not depend on anything the client sends.
     """
-    forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR', '')
-    for candidate in (
-        request.META.get('HTTP_CF_CONNECTING_IP', ''),
-        forwarded_for.rsplit(',', 1)[-1],
-        request.META.get('REMOTE_ADDR', ''),
-    ):
-        try:
-            address = ipaddress.ip_address(candidate.strip())
-        except ValueError:
-            continue
-        if address.version == 6 and address.ipv4_mapped is not None:
-            address = address.ipv4_mapped
-        if address.version == 6:
-            # One customer normally holds a whole /64.
-            return str(ipaddress.ip_network((address, 64), strict=False))
-        return str(address)
-    return 'unknown'
+    client = _network(request.META.get('HTTP_CF_CONNECTING_IP', ''))
+    if client is None:
+        if settings.LINK_REQUESTS_EXPECT_CF_CONNECTING_IP:
+            # ERROR on purpose, with a constant message: see check().
+            logger.error('Link request arrived without a usable CF-Connecting-IP header')
+        client = _network(request.META.get('REMOTE_ADDR', ''))
+    return client or 'unknown'
 
 
 def check(request, email):

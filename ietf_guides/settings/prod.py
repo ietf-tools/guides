@@ -40,6 +40,12 @@ for _name in (
             raise RuntimeError(f"GUIDES_{_name} must be a positive integer")
         globals()[_name] = int(_value)
 
+# Production is only reached through Cloudflare, which always supplies
+# CF-Connecting-IP, so a link request without it is logged at ERROR (see
+# guides/ratelimit.py). The docker compose stack uses these settings too and has
+# no Cloudflare in front of it: there, every link request logs that error.
+LINK_REQUESTS_EXPECT_CF_CONNECTING_IP = True
+
 EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
 EMAIL_HOST = os.environ["EMAIL_HOST"]
 EMAIL_PORT = int(os.environ["EMAIL_PORT"])
